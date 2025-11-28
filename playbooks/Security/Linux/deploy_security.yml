@@ -1,0 +1,8 @@
+---
+- name: Seguridad base en servidores Linux
+  hosts: linux_servers
+  become: yes
+  roles:
+    - base_security
+    - users_policies
+    - processes_services

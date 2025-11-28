@@ -1,0 +1,115 @@
+
+- name: "Verificar servicios críticos de Linux"
+  service:
+    name: "{{ item.name }}"
+    state: "{{ item.state }}"
+    enabled: "{{ item.enabled }}"
+  loop: "{{ critical_services.linux }}"
+  when: ansible_os_family == "Debian"
+  register: service_status
+
+- name: "Instalar herramientas de monitoreo"
+  apt:
+    name:
+      - htop
+      - iotop
+      - nethogs
+      - sysstat
+      - iftop
+    state: present
+  when: ansible_os_family == "Debian"
+
+- name: "Configurar límites de recursos del sistema"
+  copy:
+    content: |
+      # Límites de recursos para usuarios
+      * soft nofile 65536
+      * hard nofile 65536
+      * soft nproc 4096
+      * hard nproc 4096
+      root soft nofile 65536
+      root hard nofile 65536
+    dest: /etc/security/limits.conf
+    owner: root
+    group: root
+    mode: '0644'
+
+- name: "Optimizar parámetros del kernel"
+  sysctl:
+    name: "{{ item.name }}"
+    value: "{{ item.value }}"
+    state: present
+    reload: yes
+  loop:
+    - { name: 'vm.swappiness', value: '10' }
+    - { name: 'net.ipv4.tcp_keepalive_time', value: '600' }
+    - { name: 'net.core.somaxconn', value: '1024' }
+    - { name: 'fs.file-max', value: '2097152' }
+
+- name: "Detener servicios innecesarios"
+  service:
+    name: "{{ item }}"
+    state: stopped
+    enabled: no
+  loop:
+    - bluetooth
+    - cups
+  ignore_errors: yes
+
+- name: "Configurar servicio systemd personalizado"
+  copy:
+    content: |
+      [Unit]
+      Description=Monitor de Sistema
+      After=network.target
+
+      [Service]
+      Type=simple
+      ExecStart=/usr/local/bin/system_monitor.sh
+      Restart=on-failure
+      User=root
+
+      [Install]
+      WantedBy=multi-user.target
+    dest: /etc/systemd/system/system-monitor.service
+    owner: root
+    group: root
+    mode: '0644'
+  notify: reload systemd
+
+- name: "Crear script de monitoreo eficiente"
+  copy:
+    content: |
+      #!/bin/bash
+      # Script optimizado de monitoreo
+      
+      LOG_FILE="/var/log/system_monitor.log"
+      MAX_LOG_SIZE=10485760  # 10MB
+      
+      # Rotación de logs para uso eficiente de espacio
+      if [ -f "$LOG_FILE" ] && [ $(stat -f%z "$LOG_FILE" 2>/dev/null || stat -c%s "$LOG_FILE") -gt $MAX_LOG_SIZE ]; then
+        mv "$LOG_FILE" "$LOG_FILE.old"
+      fi
+      
+      while true; do
+        echo "$(date): CPU: $(top -bn1 | grep "Cpu(s)" | awk '{print $2}')% | MEM: $(free | grep Mem | awk '{print ($3/$2) * 100.0}')%" >> "$LOG_FILE"
+        sleep 300
+      done
+    dest: /usr/local/bin/system_monitor.sh
+    owner: root
+    group: root
+    mode: '0755'
+
+- name: "Verificar estado de servicios críticos"
+  command: systemctl is-active {{ item.name }}
+  loop: "{{ critical_services.linux }}"
+  register: service_check
+  changed_when: false
+  failed_when: service_check.rc not in [0, 3]
+  when: ansible_os_family == "Debian"
+
+- name: "Generar reporte de servicios"
+  debug:
+    msg: "Servicio {{ item.item.name }}: {{ 'ACTIVO' if item.rc == 0 else 'INACTIVO' }}"
+  loop: "{{ service_check.results }}"
+  when: service_check is defined

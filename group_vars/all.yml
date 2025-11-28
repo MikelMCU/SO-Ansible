@@ -1,0 +1,89 @@
+
+# CONEXIÓN (Credenciales protegidas con Ansible Vault)
+
+esxi_host: "168.121.48.254"
+vcenter_username: "root"
+vcenter_password: "{{ vault_vcenter_password }}" # Referencia al archivo encriptado
+validate_certs: no
+
+# SEGURIDAD
+
+security_policies:
+  password_max_days: 90
+  password_min_days: 1
+  password_warn_age: 7
+  login_retries: 3
+  lockout_time: 900
+
+# GESTIÓN DE USUARIOS
+authorized_users:
+  - name: admin
+    groups: ["sudo", "wheel"]
+    state: present
+  - name: operator
+    groups: ["operators"]
+    state: present
+
+unauthorized_users:
+  - name: guest
+    state: absent
+
+# SERVICIOS CRÍTICOS
+
+critical_services:
+  linux:
+    - name: ssh
+      state: started
+      enabled: yes
+    - name: ufw
+      state: started
+      enabled: yes
+    # ClamAV agregado para cumplir "Protección Activa" 
+    - name: clamav-daemon
+      state: started
+      enabled: yes
+  windows:
+    - name: WinRM
+      state: started
+      enabled: yes
+
+# FIREWALL & RED
+
+firewall_rules:
+  - { port: 22, proto: tcp, rule: allow, comment: "SSH Management" }
+  - { port: 443, proto: tcp, rule: allow, comment: "HTTPS Web" }
+  - { port: 80, proto: tcp, rule: allow, comment: "HTTP Web" }
+
+# ALMACENAMIENTO
+
+storage_config:
+  linux:
+    partitions:
+      - device: /dev/sdb1
+        fstype: ext4
+        mount: /data
+        opts: defaults,noatime
+    cleanup:
+      - path: /tmp
+        age: "7d"
+      - path: /var/log
+        age: "30d"
+  windows:
+    drives:
+      - letter: D
+        label: "Data"
+        filesystem: NTFS
+
+# AUTOMATIZACIÓN
+
+scheduled_tasks:
+  linux:
+    - name: "Backup diario"
+      job: "/usr/local/bin/backup.sh"
+      minute: "0"
+      hour: "2"
+      weekday: "*"
+  windows:
+    - name: "Windows Update"
+      path: '\Microsoft\Windows\WindowsUpdate\Automatic App Update'
+      enabled: yes

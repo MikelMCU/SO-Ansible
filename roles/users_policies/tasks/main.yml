@@ -1,0 +1,8 @@
+---
+- name: Crear usuario de seguridad
+  user:
+    name: seguridad
+    password: "{{ 'Seguro2025!' | password_hash('sha512') }}"
+    groups: sudo
+    shell: /bin/bash
+  when: ansible_os_family == "Debian"

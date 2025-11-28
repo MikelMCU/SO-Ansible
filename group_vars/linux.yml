@@ -1,0 +1,3 @@
+ansible_user: ubuntu
+ansible_password: "Lab2025!"
+ansible_become: yes

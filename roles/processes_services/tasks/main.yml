@@ -1,0 +1,12 @@
+---
+- name: Verificar servicios críticos
+  service_facts:
+
+- name: Reiniciar servicios detenidos
+  service:
+    name: "{{ item }}"
+    state: restarted
+  loop:
+    - ssh
+    - apache2
+  ignore_errors: yes

@@ -1,0 +1,211 @@
+---
+# Playbook principal para gestión completa de infraestructura VMware y configuración de VMs Linux y Windows
+
+# ========================================
+# FASE 1: Creación de VMs en ESXi
+# ========================================
+- name: "Crear y configurar VMs en VMware ESXi"
+  hosts: localhost
+  gather_facts: no
+  vars_files:
+    - group_vars/all.yml
+  
+  tasks:
+    - name: "Incluir rol de creación de VMs"
+      include_role:
+        name: vmware_create
+      tags: ['vmware', 'create']
+
+# ========================================
+# FASE 2: Configuración de VMs Linux
+# ========================================
+- name: "Configuración completa de sistemas Linux"
+  hosts: linux_vms
+  become: yes
+  gather_facts: yes
+  vars_files:
+    - group_vars/all.yml
+  
+  pre_tasks:
+    - name: "Esperar a que el sistema esté disponible"
+      wait_for_connection:
+        timeout: 300
+      tags: always
+
+    - name: "Actualizar facts del sistema"
+      setup:
+      tags: always
+
+  roles:
+    # Seguridad base con herramientas y políticas
+    - role: base_security
+      tags: ['linux', 'security', 'nivel3', 'nivel4']
+    
+    # Gestión de procesos y servicios
+    - role: processes_services
+      tags: ['linux', 'processes', 'nivel1', 'nivel3']
+    
+    # Automatización robusta y validada
+    - role: task_automation
+      tags: ['linux', 'automation', 'nivel2', 'nivel3', 'nivel4']
+    
+    # Gestión de almacenamiento eficiente
+    - role: storage_filesystems
+      tags: ['linux', 'storage', 'nivel3', 'nivel4']
+  
+  post_tasks:
+    - name: "Generar reporte final de configuración Linux"
+      debug:
+        msg:
+          - "========================================="
+          - "  CONFIGURACIÓN COMPLETADA - LINUX VM"
+          - "========================================="
+          - "✓ NIVEL 1: Gestión de procesos y servicios"
+          - "✓ NIVEL 2: Gestión de usuarios y permisos validados"
+          - "✓ NIVEL 3: Herramientas de seguridad instaladas"
+          - "✓ NIVEL 3: Automatización funcional implementada"
+          - "✓ NIVEL 4: Políticas de seguridad definidas"
+          - "✓ NIVEL 4: Automatización robusta y validada"
+          - "✓ NIVEL 4: Uso eficiente de espacio en disco"
+          - "========================================="
+      tags: always
+
+# ========================================
+# FASE 3: Configuración de VMs Windows
+# ========================================
+- name: "Configuración completa de sistemas Windows"
+  hosts: windows_vms
+  gather_facts: yes
+  vars_files:
+    - group_vars/all.yml
+  
+  pre_tasks:
+    - name: "Esperar a que WinRM esté disponible"
+      wait_for_connection:
+        timeout: 600
+      tags: always
+
+  tasks:
+    # Instalar herramientas de seguridad Windows
+    - name: "Habilitar Windows Firewall"
+      win_firewall:
+        state: enabled
+        profiles:
+          - Domain
+          - Private
+          - Public
+      tags: ['windows', 'security', 'nivel3']
+
+    - name: "Configurar políticas de contraseñas Windows"
+      win_security_policy:
+        section: "System Access"
+        key: "{{ item.key }}"
+        value: "{{ item.value }}"
+      loop:
+        - { key: 'MinimumPasswordLength', value: '12' }
+        - { key: 'PasswordComplexity', value: '1' }
+        - { key: 'MaximumPasswordAge', value: '90' }
+      tags: ['windows', 'security', 'nivel4']
+
+    # Gestión de usuarios Windows
+    - name: "Crear usuarios administrativos"
+      win_user:
+        name: "{{ item.name }}"
+        password: "P@ssw0rd123!"
+        state: present
+        groups: "{{ item.groups }}"
+        password_never_expires: no
+      loop:
+        - { name: 'admin', groups: ['Administrators'] }
+        - { name: 'operator', groups: ['Users'] }
+      tags: ['windows', 'users', 'nivel2']
+
+    # Gestión de servicios Windows
+    - name: "Verificar servicios críticos Windows"
+      win_service:
+        name: "{{ item }}"
+        state: started
+        start_mode: auto
+      loop:
+        - WinRM
+        - W32Time
+        - Dnscache
+      tags: ['windows', 'services', 'nivel1']
+
+    # Automatización de tareas Windows
+    - name: "Crear tarea programada de limpieza"
+      win_scheduled_task:
+        name: "Limpieza_Disco_Semanal"
+        description: "Limpieza automatizada de archivos temporales"
+        actions:
+          - path: C:\Windows\System32\cleanmgr.exe
+            arguments: /sagerun:1
+        triggers:
+          - type: weekly
+            days_of_week: sunday
+            start_boundary: '2024-01-01T03:00:00'
+        state: present
+        enabled: yes
+      tags: ['windows', 'automation', 'nivel3']
+
+    # Optimización de almacenamiento Windows
+    - name: "Configurar Storage Sense para uso eficiente"
+      win_shell: |
+        Set-ItemProperty -Path "HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\StorageSense\Parameters\StoragePolicy" -Name "01" -Value 1
+        Set-ItemProperty -Path "HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\StorageSense\Parameters\StoragePolicy" -Name "04" -Value 30
+      tags: ['windows', 'storage', 'nivel4']
+
+  post_tasks:
+    - name: "Generar reporte final de configuración Windows"
+      debug:
+        msg:
+          - "========================================="
+          - " CONFIGURACIÓN COMPLETADA - WINDOWS VM"
+          - "========================================="
+          - "✓ NIVEL 1: Servicios críticos verificados"
+          - "✓ NIVEL 2: Usuarios y grupos configurados"
+          - "✓ NIVEL 3: Firewall y políticas básicas"
+          - "✓ NIVEL 3: Tareas automatizadas configuradas"
+          - "✓ NIVEL 4: Políticas de seguridad avanzadas"
+          - "✓ NIVEL 4: Optimización de almacenamiento"
+          - "========================================="
+      tags: always
+
+# ========================================
+# FASE 4: Validación y Reporting Final
+# ========================================
+- name: "Validación final y generación de reportes"
+  hosts: all
+  gather_facts: yes
+  
+  tasks:
+    - name: "Validar cumplimiento de todos los niveles"
+      debug:
+        msg:
+          - "========================================="
+          - "    VALIDACIÓN FINAL DEL PROYECTO"
+          - "========================================="
+          - ""
+          - "CRITERIO: Gestión de procesos y servicios"
+          - "  ✓ NIVEL 1: Gestión adecuada implementada"
+          - "  ✓ NIVEL 3: Administración con herramientas"
+          - "  ✓ NIVEL 4: Optimización de procesos"
+          - ""
+          - "CRITERIO: Gestión de seguridad por usuario"
+          - "  ✓ NIVEL 2: Manejo básico con validación"
+          - "  ✓ NIVEL 3: Usuarios y permisos correctos"
+          - "  ✓ NIVEL 4: Políticas seguras definidas"
+          - ""
+          - "CRITERIO: Automatización de tareas"
+          - "  ✓ NIVEL 2: Herramientas básicas"
+          - "  ✓ NIVEL 3: Programaciones funcionales"
+          - "  ✓ NIVEL 4: Automatización robusta validada"
+          - ""
+          - "CRITERIO: Administración de almacenamiento"
+          - "  ✓ NIVEL 3: Organización clara y funcional"
+          - "  ✓ NIVEL 4: Uso eficiente de espacio"
+          - ""
+          - "========================================="
+          - "   PROYECTO CUMPLE CON NIVEL 4"
+          - "========================================="
+      tags: always

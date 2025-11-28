@@ -1,0 +1,54 @@
+---
+- name: Crear y encender VMs en ESXi
+  hosts: localhost
+  gather_facts: no
+  collections:
+    - community.vmware
+
+  vars_files:
+    - ../../group_vars/all.yml
+
+  tasks:
+    - name: Crear VM Ubuntu (Laboratorio Académico)
+      community.vmware.vmware_guest:
+        hostname: "{{ esxi_host }}"
+        username: "{{ esxi_user }}"
+        password: "{{ esxi_pass }}"
+        validate_certs: no
+        name: "Laboratorio_Academico"
+        guest_id: ubuntu64Guest
+        datastore: "{{ datastore }}"
+        disk:
+          - size_gb: 40
+            type: thin
+        hardware:
+          memory_mb: 4096
+          num_cpus: 2
+        networks:
+          - name: "{{ network }}"
+        cdrom:
+          - type: iso
+            iso_path: "{{ iso_ubuntu }}"
+        state: poweredon
+
+    - name: Crear VM Windows Server (GameCenter)
+      community.vmware.vmware_guest:
+        hostname: "{{ esxi_host }}"
+        username: "{{ esxi_user }}"
+        password: "{{ esxi_pass }}"
+        validate_certs: no
+        name: "GameCenter_Server"
+        guest_id: windows11_64Guest
+        datastore: "{{ datastore }}"
+        disk:
+          - size_gb: 60
+            type: thin
+        hardware:
+          memory_mb: 8192
+          num_cpus: 4
+        networks:
+          - name: "{{ network }}"
+        cdrom:
+          - type: iso
+            iso_path: "{{ iso_windows }}"
+        state: poweredon

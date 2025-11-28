@@ -1,0 +1,133 @@
+---
+# Rol para creación y gestión de VMs en VMware ESXi
+
+- name: "Validar conectividad con ESXi host"
+  vmware_host_facts:
+    hostname: "{{ vcenter_hostname }}"
+    username: "{{ vcenter_username }}"
+    password: "{{ vcenter_password }}"
+    validate_certs: "{{ validate_certs }}"
+  delegate_to: localhost
+  register: esxi_facts
+
+- name: "Mostrar información del host ESXi"
+  debug:
+    msg:
+      - "Host: {{ esxi_facts.ansible_facts.ansible_hostname }}"
+      - "Versión: {{ esxi_facts.ansible_facts.ansible_distribution_version }}"
+      - "CPU: {{ esxi_facts.ansible_facts.ansible_processor_vcpus }} vCPUs"
+      - "Memoria: {{ esxi_facts.ansible_facts.ansible_memtotal_mb }} MB"
+
+- name: "Crear VM Ubuntu en ESXi"
+  vmware_guest:
+    hostname: "{{ vcenter_hostname }}"
+    username: "{{ vcenter_username }}"
+    password: "{{ vcenter_password }}"
+    validate_certs: "{{ validate_certs }}"
+    name: "{{ ubuntu_vm_name | default('Ubuntu-VM-01') }}"
+    state: poweredon
+    guest_id: ubuntu64Guest
+    esxi_hostname: "{{ vcenter_hostname }}"
+    folder: /
+    disk:
+      - size_gb: "{{ ubuntu_disk_size | default(40) }}"
+        type: thin
+        datastore: "{{ datastore_name | default('datastore1') }}"
+    hardware:
+      memory_mb: "{{ ubuntu_memory | default(2048) }}"
+      num_cpus: "{{ ubuntu_cpus | default(2) }}"
+      num_cpu_cores_per_socket: 1
+      scsi: paravirtual
+      version: 14
+    networks:
+      - name: "{{ network_name | default('VM Network') }}"
+        device_type: vmxnet3
+    cdrom:
+      - controller_number: 0
+        unit_number: 0
+        type: iso
+        iso_path: "[{{ datastore_name | default('datastore1') }}] {{ ubuntu_iso_path | default('ISO/ubuntu-22.04.iso') }}"
+    wait_for_ip_address: yes
+    wait_for_ip_address_timeout: 600
+  delegate_to: localhost
+  register: ubuntu_vm_created
+  when: create_ubuntu_vm | default(true)
+
+- name: "Crear VM Windows en ESXi"
+  vmware_guest:
+    hostname: "{{ vcenter_hostname }}"
+    username: "{{ vcenter_username }}"
+    password: "{{ vcenter_password }}"
+    validate_certs: "{{ validate_certs }}"
+    name: "{{ windows_vm_name | default('Windows-VM-01') }}"
+    state: poweredon
+    guest_id: windows9Server64Guest
+    esxi_hostname: "{{ vcenter_hostname }}"
+    folder: /
+    disk:
+      - size_gb: "{{ windows_disk_size | default(60) }}"
+        type: thin
+        datastore: "{{ datastore_name | default('datastore1') }}"
+    hardware:
+      memory_mb: "{{ windows_memory | default(4096) }}"
+      num_cpus: "{{ windows_cpus | default(2) }}"
+      num_cpu_cores_per_socket: 1
+      scsi: lsilogicsas
+      version: 14
+      boot_firmware: efi
+    networks:
+      - name: "{{ network_name | default('VM Network') }}"
+        device_type: vmxnet3
+    cdrom:
+      - controller_number: 0
+        unit_number: 0
+        type: iso
+        iso_path: "[{{ datastore_name | default('datastore1') }}] {{ windows_iso_path | default('ISO/windows_server_2019.iso') }}"
+    wait_for_ip_address: no
+  delegate_to: localhost
+  register: windows_vm_created
+  when: create_windows_vm | default(true)
+
+- name: "Configurar snapshots de las VMs"
+  vmware_guest_snapshot:
+    hostname: "{{ vcenter_hostname }}"
+    username: "{{ vcenter_username }}"
+    password: "{{ vcenter_password }}"
+    validate_certs: "{{ validate_certs }}"
+    name: "{{ item.vm_name }}"
+    state: present
+    snapshot_name: "Initial_Configuration_{{ ansible_date_time.date }}"
+    description: "Snapshot inicial después de la creación"
+  delegate_to: localhost
+  loop:
+    - { vm_name: "{{ ubuntu_vm_name | default('Ubuntu-VM-01') }}" }
+    - { vm_name: "{{ windows_vm_name | default('Windows-VM-01') }}" }
+  when: create_initial_snapshot | default(true)
+
+- name: "Obtener información de las VMs creadas"
+  vmware_guest_info:
+    hostname: "{{ vcenter_hostname }}"
+    username: "{{ vcenter_username }}"
+    password: "{{ vcenter_password }}"
+    validate_certs: "{{ validate_certs }}"
+    name: "{{ item }}"
+    datacenter: ha-datacenter
+  delegate_to: localhost
+  register: vm_info
+  loop:
+    - "{{ ubuntu_vm_name | default('Ubuntu-VM-01') }}"
+    - "{{ windows_vm_name | default('Windows-VM-01') }}"
+
+- name: "Mostrar resumen de VMs creadas"
+  debug:
+    msg:
+      - "=== VMS CREADAS EN ESXi ==="
+      - "VM Ubuntu:"
+      - "  - Nombre: {{ ubuntu_vm_name | default('Ubuntu-VM-01') }}"
+      - "  - Estado: {{ ubuntu_vm_created.instance.hw_power_status | default('N/A') }}"
+      - "  - IP: {{ ubuntu_vm_created.instance.ipv4 | default('Pendiente') }}"
+      - "VM Windows:"
+      - "  - Nombre: {{ windows_vm_name | default('Windows-VM-01') }}"
+      - "  - Estado: {{ windows_vm_created.instance.hw_power_status | default('N/A') }}"
+      - "=== SNAPSHOTS CREADOS ==="
+      - "✓ Snapshot inicial de ambas VMs"

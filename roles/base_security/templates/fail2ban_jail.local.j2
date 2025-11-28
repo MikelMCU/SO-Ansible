@@ -1,0 +1,61 @@
+# Configuración de Fail2ban - Template Jinja2
+# Generado automáticamente por Ansible
+
+[DEFAULT]
+# Ban time en segundos (10 minutos)
+bantime = 600
+
+# Tiempo de observación (10 minutos)
+findtime = 600
+
+# Intentos máximos permitidos
+maxretry = 3
+
+# Acción a tomar cuando se detecta un ataque
+banaction = iptables-multiport
+action = %(action_mw)s
+
+# Email de notificación (opcional)
+destemail = admin@localhost
+sender = fail2ban@localhost
+
+[sshd]
+enabled = true
+port = ssh
+filter = sshd
+logpath = /var/log/auth.log
+maxretry = 3
+bantime = 3600
+
+[sshd-ddos]
+enabled = true
+port = ssh
+filter = sshd-ddos
+logpath = /var/log/auth.log
+maxretry = 2
+bantime = 3600
+
+[apache-auth]
+enabled = false
+port = http,https
+filter = apache-auth
+logpath = /var/log/apache*/*error.log
+maxretry = 3
+bantime = 600
+
+[apache-badbots]
+enabled = false
+port = http,https
+filter = apache-badbots
+logpath = /var/log/apache*/*access.log
+maxretry = 2
+bantime = 600
+
+[recidive]
+enabled = true
+filter = recidive
+logpath = /var/log/fail2ban.log
+action = iptables-allports[name=recidive]
+bantime = 604800
+findtime = 86400
+maxretry = 5

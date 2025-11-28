@@ -1,0 +1,14 @@
+---
+- name: Instalar y ejecutar Lynis
+  apt:
+    name: lynis
+    state: present
+
+- name: Ejecutar auditoría
+  command: lynis audit system
+  register: audit_result
+
+- name: Guardar reporte
+  copy:
+    dest: "../../reporting/audit_{{ inventory_hostname }}.txt"
+    content: "{{ audit_result.stdout }}"

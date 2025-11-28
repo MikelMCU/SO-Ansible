@@ -1,0 +1,6 @@
+---
+- name: Auditoría de seguridad en Linux
+  hosts: linux_servers
+  become: yes
+  roles:
+    - audit_security

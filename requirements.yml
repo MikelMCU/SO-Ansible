@@ -1,0 +1,12 @@
+---
+# Colecciones requeridas para el proyecto
+
+collections:
+  - name: community.vmware
+    version: ">=3.0.0"
+  
+  - name: community.windows
+    version: ">=1.10.0"
+  
+  - name: ansible.posix
+    version: ">=1.4.0"

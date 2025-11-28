@@ -1,0 +1,15 @@
+- name: "Reset UFW to defaults (careful in production)"
+  command: ufw --force reset
+  args:
+    warn: false
+
+- name: "Set default to deny incoming"
+  ufw:
+    state: enabled
+    policy: deny
+    direction: incoming
+
+- name: "Allow SSH (22)"
+  ufw:
+    rule: allow
+    port: 22

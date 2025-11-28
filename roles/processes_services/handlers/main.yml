@@ -1,0 +1,6 @@
+---
+# Handlers para procesos y servicios
+
+- name: reload systemd
+  systemd:
+    daemon_reload: yes

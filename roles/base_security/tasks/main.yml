@@ -1,0 +1,155 @@
+
+- name: "Actualizar cache de paquetes"
+  apt:
+    update_cache: yes
+    cache_valid_time: 3600
+  when: ansible_os_family == "Debian"
+
+- name: "Actualizar paquetes del sistema"
+  apt:
+    upgrade: dist
+    autoremove: yes
+    autoclean: yes
+  when: ansible_os_family == "Debian"
+
+- name: "Instalar herramientas de seguridad"
+  apt:
+    name:
+      - ufw
+      - fail2ban
+      - auditd
+      - aide
+      - lynis
+      - unattended-upgrades
+    state: present
+  when: ansible_os_family == "Debian"
+
+#Políticas de seguridad claras
+- name: "Configurar políticas de contraseñas"
+  lineinfile:
+    path: /etc/login.defs
+    regexp: "{{ item.regexp }}"
+    line: "{{ item.line }}"
+    backup: yes
+  loop:
+    - { regexp: '^PASS_MAX_DAYS', line: 'PASS_MAX_DAYS   {{ security_policies.password_max_days }}' }
+    - { regexp: '^PASS_MIN_DAYS', line: 'PASS_MIN_DAYS   {{ security_policies.password_min_days }}' }
+    - { regexp: '^PASS_WARN_AGE', line: 'PASS_WARN_AGE   {{ security_policies.password_warn_age }}' }
+
+- name: "NIVEL 4: Configurar intentos de login"
+  lineinfile:
+    path: /etc/pam.d/common-auth
+    line: "auth required pam_tally2.so deny={{ security_policies.login_retries }} unlock_time={{ security_policies.lockout_time }}"
+    insertafter: EOF
+    create: yes
+
+# Gestión de usuarios con validación
+- name: "Crear usuarios autorizados"
+  user:
+    name: "{{ item.name }}"
+    groups: "{{ item.groups }}"
+    state: "{{ item.state }}"
+    shell: /bin/bash
+    create_home: yes
+  loop: "{{ authorized_users }}"
+  when: item.state == "present"
+
+- name: "Eliminar usuarios no autorizados"
+  user:
+    name: "{{ item.name }}"
+    state: absent
+    remove: yes
+  loop: "{{ unauthorized_users }}"
+  when: item.state == "absent"
+
+- name: "Validar permisos de usuarios sudo"
+  lineinfile:
+    path: /etc/sudoers
+    state: present
+    regexp: '^%sudo'
+    line: '%sudo ALL=(ALL:ALL) ALL'
+    validate: 'visudo -cf %s'
+
+#  Habilitar y configurar UFW
+- name: "Habilitar UFW"
+  ufw:
+    state: enabled
+    policy: deny
+    direction: incoming
+
+- name: "Configurar reglas de firewall específicas"
+  ufw:
+    rule: "{{ item.rule }}"
+    port: "{{ item.port }}"
+    proto: "{{ item.proto }}"
+    comment: "{{ item.comment }}"
+  loop: "{{ firewall_rules }}"
+
+- name: "Configurar Fail2ban"
+  template:
+    src: fail2ban_jail.local.j2
+    dest: /etc/fail2ban/jail.local
+    owner: root
+    group: root
+    mode: '0644'
+  notify: restart fail2ban
+
+- name: "Iniciar y habilitar Fail2ban"
+  service:
+    name: fail2ban
+    state: started
+    enabled: yes
+
+# Auditoría del sistema
+- name: " Configurar reglas de auditd"
+  copy:
+    content: |
+      -w /etc/passwd -p wa -k passwd_changes
+      -w /etc/group -p wa -k group_changes
+      -w /etc/sudoers -p wa -k sudoers_changes
+      -w /var/log/auth.log -p wa -k auth_log_changes
+    dest: /etc/audit/rules.d/custom.rules
+    owner: root
+    group: root
+    mode: '0640'
+  notify: restart auditd
+
+- name: "Iniciar y habilitar auditd"
+  service:
+    name: auditd
+    state: started
+    enabled: yes
+
+#  Actualizaciones automáticas
+- name: " Configurar actualizaciones automáticas de seguridad"
+  copy:
+    content: |
+      APT::Periodic::Update-Package-Lists "1";
+      APT::Periodic::Download-Upgradeable-Packages "1";
+      APT::Periodic::AutocleanInterval "7";
+      APT::Periodic::Unattended-Upgrade "1";
+    dest: /etc/apt/apt.conf.d/20auto-upgrades
+    owner: root
+    group: root
+    mode: '0644'
+
+- name: " Deshabilitar login root por SSH"
+  lineinfile:
+    path: /etc/ssh/sshd_config
+    regexp: '^PermitRootLogin'
+    line: 'PermitRootLogin no'
+    backup: yes
+  notify: restart ssh
+
+- name: "Configurar SSH con políticas seguras"
+  lineinfile:
+    path: /etc/ssh/sshd_config
+    regexp: "{{ item.regexp }}"
+    line: "{{ item.line }}"
+    backup: yes
+  loop:
+    - { regexp: '^PasswordAuthentication', line: 'PasswordAuthentication yes' }
+    - { regexp: '^PermitEmptyPasswords', line: 'PermitEmptyPasswords no' }
+    - { regexp: '^MaxAuthTries', line: 'MaxAuthTries 3' }
+    - { regexp: '^Protocol', line: 'Protocol 2' }
+  notify: restart ssh
