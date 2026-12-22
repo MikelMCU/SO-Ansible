@@ -78,11 +78,10 @@ make ping
 make deploy
 📊 Matriz de Cumplimiento (Nivel 4)
 Criterio	Implementación Técnica	Nivel Alcanzado
-Seguridad Local	Permisos 0600 en shadow, Hardening SSH, Gestión de usuarios.	✅ Nivel 4
-Amenazas	ClamAV Daemon (Antivirus), Fail2ban (IPS), UFW.	✅ Nivel 4
-Prácticas Seguras	Banner Legal (MOTD), uso de sudo restringido.	✅ Nivel 4
-Políticas	Ansible Vault para secretos, Auditd para trazas.	✅ Nivel 4
-Almacenamiento	Limpieza automática de logs y backups rotativos.	✅ Nivel 4
-📄 Licencia
-Este proyecto es de código abierto para fines educativos y de demostración de arquitectura segura.
+Seguridad Local	Permisos 0600 en shadow, Hardening SSH, Gestión de usuarios.	
+Amenazas	ClamAV Daemon (Antivirus), Fail2ban (IPS), UFW.	
+Prácticas Seguras	Banner Legal (MOTD), uso de sudo restringido.
+Políticas	Ansible Vault para secretos, Auditd para trazas.	
+Almacenamiento	Limpieza automática de logs y backups rotativos.	
+
 

@@ -1,13 +1,11 @@
-
 # CONEXIÓN (Credenciales protegidas con Ansible Vault)
-
 esxi_host: "168.121.48.254"
 vcenter_username: "root"
-vcenter_password: "{{ vault_vcenter_password }}" # Referencia al archivo encriptado
+vcenter_password: "{{ vault_vcenter_password }}"
 validate_certs: no
 
-# SEGURIDAD
 
+# SEGURIDAD
 security_policies:
   password_max_days: 90
   password_min_days: 1
@@ -15,13 +13,13 @@ security_policies:
   login_retries: 3
   lockout_time: 900
 
-# GESTIÓN DE USUARIOS
+# GESTIÓN DE USUARIOS 
 authorized_users:
   - name: admin
-    groups: ["sudo", "wheel"]
+    groups: ["sudo", "users"]
     state: present
   - name: operator
-    groups: ["operators"]
+    groups: ["users"]
     state: present
 
 unauthorized_users:
@@ -29,7 +27,7 @@ unauthorized_users:
     state: absent
 
 # SERVICIOS CRÍTICOS
-
+# Se aplica a AMBAS máquinas Linux
 critical_services:
   linux:
     - name: ssh
@@ -38,26 +36,26 @@ critical_services:
     - name: ufw
       state: started
       enabled: yes
-    # ClamAV agregado para cumplir "Protección Activa" 
+    # Protección Activa Antivirus
     - name: clamav-daemon
       state: started
       enabled: yes
-  windows:
-    - name: WinRM
+    # Auditoría
+    - name: auditd
       state: started
       enabled: yes
 
-# FIREWALL & RED
 
+# FIREWALL & RED
 firewall_rules:
   - { port: 22, proto: tcp, rule: allow, comment: "SSH Management" }
-  - { port: 443, proto: tcp, rule: allow, comment: "HTTPS Web" }
   - { port: 80, proto: tcp, rule: allow, comment: "HTTP Web" }
+  - { port: 443, proto: tcp, rule: allow, comment: "HTTPS Web" }
 
-# ALMACENAMIENTO
-
+# ALMACENAMIENTO 
 storage_config:
   linux:
+    # Ajusta el dispositivo '/dev/sdb1' según lo que crees en VMware
     partitions:
       - device: /dev/sdb1
         fstype: ext4
@@ -68,22 +66,12 @@ storage_config:
         age: "7d"
       - path: /var/log
         age: "30d"
-  windows:
-    drives:
-      - letter: D
-        label: "Data"
-        filesystem: NTFS
 
-# AUTOMATIZACIÓN
-
+# AUTOMATIZACIÓN 
 scheduled_tasks:
   linux:
-    - name: "Backup diario"
-      job: "/usr/local/bin/backup.sh"
+    - name: "Backup diario de /data"
+      job: "tar -czf /tmp/backup_data_$(date +\\%Y\\%m\\%d).tar.gz /data"
       minute: "0"
       hour: "2"
       weekday: "*"
-  windows:
-    - name: "Windows Update"
-      path: '\Microsoft\Windows\WindowsUpdate\Automatic App Update'
-      enabled: yes
